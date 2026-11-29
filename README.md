@@ -1,39 +1,74 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/wokwi_test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# LED Pattern Sequencer
 
-# Tiny Tapeout Wokwi Project Template
+![GDS build](../../workflows/gds/badge.svg)
+![Documentation](../../workflows/docs/badge.svg)
 
-- [Read the documentation for project](docs/info.md)
+A Tiny Tapeout SKY Wokwi design with four programmable eight-bit LED patterns,
+edit preview, and two playback speeds. Configured for two tiles (`1x2`).
 
-## What is Tiny Tapeout?
+- [Open the Wokwi circuit](https://wokwi.com/projects/482017400365844481)
+- [Operation, pinout explanation and test procedure](docs/info.md)
+- [Project configuration and pin labels](info.yaml)
+- [Saved Wokwi diagram](wokwi/diagram.json)
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+## Controls
 
-To learn more and get started, visit https://tinytapeout.com.
+| Interface | Function |
+| --- | --- |
+| `ui[7:0]` | Parallel pattern data; DATA switches 1–8 correspond to bits 0–7 |
+| `uo[7:0]` | Eight active-high LED outputs |
+| `uio[0]`, `uio[1]` | Edit address low and high bit |
+| `uio[2]` | WRITE enable, accepted only when RUN is low |
+| `uio[3]` | RUN: high for playback; low for edit/preview |
+| `uio[4]` | FAST: high for 4 steps/s, low for 1 step/s at a 128 Hz clock |
+| `uio[7:5]` | Unused |
+| `clk`, `rst_n` | External 128 Hz clock and active-low reset |
 
-## Wokwi Projects
+All bidirectional pins are configured as inputs. CONTROL DIP switches 1–5
+map to `uio[0:4]`. Switches 6–8 are unused.
 
-Edit the [info.yaml](info.yaml) and change the `wokwi_id` to the ID of your Wokwi project. You can find the ID in the URL of your project, it's the big number after `wokwi.com/projects/`.
+## Quick start
 
-The GitHub action will automatically fetch the digital netlist from Wokwi and build the ASIC files.
+1. Start Wokwi and press RESET. This clears all stored patterns.
+2. Set RUN and WRITE low. Set the address and eight DATA switches.
+3. Wait at least 0.1 seconds, set WRITE high for at least 0.1 seconds,
+   then set WRITE low and wait 0.1 seconds before changing address or data.
+4. Repeat for all four rows. Try `81`, `42`, `24`, `18` in hexadecimal.
+5. With WRITE low, turn RUN on. Toggle FAST to change speed.
 
-## Enable GitHub actions to build the results page
+RUN off returns to editing and resets playback position; it is not a
+hold-position pause. Reset and power loss erase patterns. The displayed
+pattern in edit mode is the stored row selected by the address switches.
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+## How the circuit works
 
-## Resources
+Four banks of eight flip-flops hold the patterns. Each memory bit has a
+multiplexer that feeds back its previous value unless the selected bank is
+being written. A shared-clock divider generates a playback enable pulse;
+a two-bit counter selects one of the four banks. Output multiplexers route
+that bank's eight bits to the LEDs. Two-stage synchronizers handle controls;
+data must be stable before and during a write.
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+## Build and submission
 
-## What next?
+GitHub Actions uses `info.yaml` to fetch the digital design from the saved
+Wokwi project and build the chip layout. `wokwi/diagram.json` is a versioned
+backup, not the source automatically read by that workflow. Editing this
+backup alone does not update the fabricated circuit: paste changes into
+Wokwi, save there, and keep this backup synchronized before triggering a build.
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+The simulation clock, switches, resistors and LEDs are external test equipment;
+only the logic between the Tiny Tapeout interface blocks becomes chip logic.
+The author field is retained from the original repository.
+
+## Validation status
+
+- User reported successful Wokwi simulation.
+- The saved diagram matches the generated circuit's components and wiring.
+- Generated gate graph previously passed 12,000 randomized clock-cycle checks
+  for memory writes, write protection, preview, divider rates and playback wrap.
+- A successful GDS/precheck run is still required to establish two-tile fit and
+  timing. Passing simulation alone does not establish manufacturing readiness.
+
+After pushing, inspect the documentation and GDS workflows. Submit the new
+revision in the Tiny Tapeout app only after the required build checks pass.
